@@ -140,9 +140,10 @@ task preprocess {
         docker: "${docker}"
         cpu: "${cpu}"
         memory: "${mem} GB"
-        disks: "local-disk 20 HDD"
+        disks: "local-disk 10 HDD"
         zones: "${zones}"
         preemptible: 2
+        predefinedMachineType: "n2-highmem-2"
         noAddress: true
     }
 }
@@ -212,9 +213,10 @@ task filter {
         cpu: 1
         # 40M variants in variant_file to look up takes about 4G
         memory: "4 GB"
-        disks: "local-disk 100 HDD"
+        disks: "local-disk 10 HDD"
         zones: "europe-west1-b europe-west1-c europe-west1-d"
         preemptible: 2
+        predefinedMachineType: "n2-custom-2-4096"
         noAddress: true
     }
 }

@@ -1,17 +1,17 @@
 task ldstore {
+    Map[String,String] chromosome_bgen_map 
     String pheno
-    String bgen_pattern
     File zfile
     File sample
     Int n_samples
     File incl
     String prefix = basename(zfile, ".z")
     String chrom = sub(sub(prefix, pheno + "\\.chr", ""), "\\.[0-9\\-]+$", "")
-    String bgenbucket = sub(sub(bgen_pattern, "^gs://", ""), "/.+$", "")
+    String bgenbucket = sub(sub(chromosome_bgen_map[chrom], "^gs://", ""), "/.+$", "")
     String mountpoint = bgenbucket
-    String bgen = sub(sub(bgen_pattern, "\\{CHR\\}", chrom), "^gs://" + bgenbucket, mountpoint)
-    String bgen_gs = sub(bgen_pattern, "\\{CHR\\}", chrom)
-    File bgi = sub(bgen_pattern, "\\{CHR\\}", chrom) + ".bgi"
+    String bgen = sub(chromosome_bgen_map[chrom], "^gs://" + bgenbucket, mountpoint)
+    String bgen_gs = chromosome_bgen_map[chrom]
+    File bgi = chromosome_bgen_map[chrom] + ".bgi"
     String master = prefix + ".master"
     String n_samples_file = prefix + ".n_samples.txt"
     String zones
@@ -19,13 +19,16 @@ task ldstore {
     Float snps = length(read_lines(zfile))
     Array[Float] mem_coefficients
     Int mem_ = floor(mem_coefficients[0]) + ceil(mem_coefficients[1]*snps)
-    #limit to 300
-    Int mem = if mem_ < 600 then mem_ else 600
+    #limit to 624 (N1 machine type max)
+    Int mem = if mem_ < 624 then mem_ else 624
     Int cpu
     Boolean enable_fuse
 
     command <<<
         #!/usr/bin/env bash
+        
+        set -euo pipefail
+
         # mount bgen bucket
 
         mkdir -p ${mountpoint}
@@ -74,10 +77,11 @@ task ldstore {
         docker: "${docker}"
         cpu: "${cpu}"
         memory: "${mem} GB"
-        disks: "local-disk 200 HDD"
+        disks: "local-disk 500 HDD"
         zones: "${zones}"
         preemptible: 2
-        noAddress: false
+        noAddress: true
+        maxRetries: 1
     }
 }
 
@@ -94,7 +98,7 @@ task finemap {
     String zones
     String docker
     Int cpu=8
-    Int mem=52
+    Int mem=8
 
     command <<<
         #!/usr/bin/env bash
@@ -166,9 +170,10 @@ task finemap {
         docker: "${docker}"
         cpu: "${cpu}"
         memory: "${mem} GB"
-        disks: "local-disk 100 HDD"
+        disks: "local-disk 20 HDD"
         zones: "${zones}"
         preemptible: 2
+        predefinedMachineType: "n2-highcpu-8"
         noAddress: true
     }
 }
@@ -188,13 +193,15 @@ task susie {
     String docker
     Int cpu=8
     Int snps = length(read_lines(zfile))
-    Array[Float] memory_values# =  [30,70,120,220,360]
-    Array[Float] snp_thresholds# = [15000,30000,40000,60000]
+    Array[Float] memory_values# =  [30,70,120,220,360,480,800]
+    Array[Float] snp_thresholds# = [15000,30000,40000,60000,80000,120000]
     Int mem= if snps < snp_thresholds[0] then floor(memory_values[0]) else
-        if snps < snp_thresholds[1] then ceil( (memory_values[0] +  ((snps - snp_thresholds[0] )/(snp_thresholds[1]-snp_thresholds[0] )) * (memory_values[1]-memory_values[0])) ) else
-        if snps < snp_thresholds[2] then ceil( (memory_values[1] +  ((snps - snp_thresholds[1] )/(snp_thresholds[2] -snp_thresholds[1])) * (memory_values[2]-memory_values[1])) ) else 
-        if snps < snp_thresholds[3] then floor( (memory_values[2] +  ((snps - snp_thresholds[2] )/(snp_thresholds[3]-snp_thresholds[2]) ) * (memory_values[3]-memory_values[2])) ) else 
-        floor(memory_values[4])
+        if snps < snp_thresholds[1] then ceil( (memory_values[0] + ((snps - snp_thresholds[0] ) / (snp_thresholds[1] - snp_thresholds[0])) * (memory_values[1] - memory_values[0])) ) else
+        if snps < snp_thresholds[2] then ceil( (memory_values[1] + ((snps - snp_thresholds[1] ) / (snp_thresholds[2] - snp_thresholds[1])) * (memory_values[2] - memory_values[1])) ) else 
+        if snps < snp_thresholds[3] then ceil( (memory_values[2] + ((snps - snp_thresholds[2] ) / (snp_thresholds[3] - snp_thresholds[2])) * (memory_values[3] - memory_values[2])) ) else
+        if snps < snp_thresholds[4] then ceil( (memory_values[3] + ((snps - snp_thresholds[3] ) / (snp_thresholds[4] - snp_thresholds[3])) * (memory_values[4] - memory_values[3])) ) else
+        if snps < snp_thresholds[5] then ceil( (memory_values[4] + ((snps - snp_thresholds[4] ) / (snp_thresholds[5] - snp_thresholds[4])) * (memory_values[5] - memory_values[4])) ) else
+        floor(memory_values[6])
     Float min_cs_corr
 
     command <<<
@@ -232,7 +239,7 @@ task susie {
         docker: "${docker}"
         cpu: "${cpu}"
         memory: "${mem} GB"
-        disks: "local-disk 100 HDD"
+        disks: "local-disk 20 HDD"
         zones: "${zones}"
         preemptible: 2
         noAddress: true
@@ -465,9 +472,10 @@ task combine {
         docker: "${docker}"
         cpu: "${cpu}"
         memory: "${mem} GB"
-        disks: "local-disk 200 HDD"
+        disks: "local-disk 10 HDD"
         zones: "${zones}"
         preemptible: 2
+        predefinedMachineType: "n2-custom-2-4096"
         noAddress: true
     }
 }
@@ -531,9 +539,10 @@ task filter_and_summarize{
         docker: "${docker}"
         cpu: "${cpu}"
         memory: "${mem} GB"
-        disks: "local-disk 60 HDD"
+        disks: "local-disk 10 HDD"
         zones: "${zones}"
         preemptible: 2
+        predefinedMachineType: "n2-custom-2-4096"
         noAddress: true
     }
 }
