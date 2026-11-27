@@ -13,11 +13,19 @@ load_R <- function(path, snp, dominant = FALSE, triangular_ld_matrix = FALSE) {
     R <- fread(path, header = FALSE)
   } else if (tools::file_ext(path) %in% c("gz", "bgz")) {
     R <- fread(cmd = paste("zcat", path), header = FALSE)
+  } else if (tools::file_ext(path) == "bcor") {
+    if (!require(rbcor)) {
+      stop("rbcor package is required to read bcor files")
+    }
+    bcor <- rbcor::read_bcor(path)
+    R <- bcor$read_corr()
   } else {
     stop("LD matrix file extension is not supported")
   }
 
-  R <- as.matrix(R)
+  if (!is.matrix(R)) {
+    R <- as.matrix(R)
+  }
   if (length(snp) != dim(R)[1]) {
     stop("LD matrix size doesn't match the number of SNPs")
   }
@@ -93,8 +101,12 @@ summarize.susie.cs <- function(object, orig_vars, R, ..., low_purity_threshold =
 
 susie_ss_wrapper <- function(df, R, n, L, var_y = 1.0, prior_weights = NULL, min_abs_corr = 0.0, low_purity_threshold = 0.5) {
   beta <- df$beta
-  se <- df$se
-  fitted_bhat <- susie_suff_stat(
+  # regenie reports score-type SEs (null-model residual variance), but susie's
+  # bhat/shat conversion assumes OLS (Wald) SEs. Convert: se_wald = se * sqrt(1 - z^2/n).
+  # Negligible for small effects; matters when a variant explains a large share of variance.
+  z <- df$beta / df$se
+  se <- df$se * sqrt(pmax(1 - z^2 / n, 1e-6))
+  fitted_bhat <- susie_rss(
     bhat = beta,
     shat = se,
     R = R,
