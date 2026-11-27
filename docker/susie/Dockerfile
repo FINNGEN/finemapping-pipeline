@@ -1,4 +1,4 @@
-FROM r-base:latest
+FROM r-base:4.5.0
 
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 
@@ -9,10 +9,11 @@ RUN apt-get update --fix-missing && \
     rm -rf /var/lib/apt/lists/*
 
 # SUSIE
-# dev version: 0.11.92.2360607
-ENV SUSIE_VERSION 2360607
+# 0.12.46
+ENV SUSIE_VERSION 6664eb260bc53ac1defcbbbbc67298e7a2937e62
+ENV RBCOR_VERSION d2be97234f633def9dcfe304fc5430e3a8caf160
 RUN Rscript -e 'install.packages(c("devtools", "argparse", "dplyr", "stringr", "data.table", "here", "R.utils"), noCache = TRUE, repos="https://cloud.r-project.org")' && \
-    Rscript -e "Sys.setenv(TAR = \"/bin/tar\"); devtools::install_github(\"stephenslab/susieR@${SUSIE_VERSION}\")"
+    Rscript -e "Sys.setenv(TAR = \"/bin/tar\"); devtools::install_github(\"stephenslab/susieR@${SUSIE_VERSION}\"); devtools::install_github(\"mkanai/rbcor@${RBCOR_VERSION}\")"
 
 # Add scripts
 COPY ./R/run_susieR.R /usr/local/bin/
