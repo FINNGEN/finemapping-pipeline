@@ -99,13 +99,16 @@ summarize.susie.cs <- function(object, orig_vars, R, ..., low_purity_threshold =
   return(list(vars = variables, cs = na.omit(cs)))
 }
 
-susie_ss_wrapper <- function(df, R, n, L, var_y = 1.0, prior_weights = NULL, min_abs_corr = 0.0, low_purity_threshold = 0.5) {
+susie_ss_wrapper <- function(df, R, n, L, var_y = 1.0, prior_weights = NULL, min_abs_corr = 0.0, low_purity_threshold = 0.5, wald_se = FALSE) {
   beta <- df$beta
-  # regenie reports score-type SEs (null-model residual variance), but susie's
-  # bhat/shat conversion assumes OLS (Wald) SEs. Convert: se_wald = se * sqrt(1 - z^2/n).
-  # Negligible for small effects; matters when a variant explains a large share of variance.
-  z <- df$beta / df$se
-  se <- df$se * sqrt(pmax(1 - z^2 / n, 1e-6))
+  se <- df$se
+  if (wald_se) {
+    # regenie reports score-type SEs (null-model residual variance), but susie's
+    # bhat/shat conversion assumes OLS (Wald) SEs. Convert: se_wald = se * sqrt(1 - z^2/n).
+    # Negligible for small effects; matters when a variant explains a large share of variance.
+    z <- beta / se
+    se <- se * sqrt(pmax(1 - z^2 / n, 1e-6))
+  }
   fitted_bhat <- susie_rss(
     bhat = beta,
     shat = se,
@@ -207,7 +210,8 @@ main <- function(args) {
 
   res <- susie_ss_wrapper(
     df, R, n, L, var_y, prior_weights,
-    min_abs_corr = args$min_cs_corr, low_purity_threshold = args$low_purity_threshold
+    min_abs_corr = args$min_cs_corr, low_purity_threshold = args$low_purity_threshold,
+    wald_se = args$wald_se
   )
   susie_obj <- res$susie_obj
   variables <- cbind(df,
@@ -280,6 +284,8 @@ parser$add_argument("--write-lbf-variable", action = "store_true")
 parser$add_argument("--save-susie-obj", action = "store_true")
 parser$add_argument("--dominant", action = "store_true")
 parser$add_argument("--triangular-ld-matrix", action = "store_true", help = "Use triangular LD matrix")
+parser$add_argument("--wald-se", action = "store_true",
+                    help = "Convert score-type SEs (e.g. regenie) to Wald SEs: se * sqrt(1 - z^2/n)")
 
 args <- parser$parse_args()
 

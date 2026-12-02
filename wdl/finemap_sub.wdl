@@ -203,6 +203,7 @@ task susie {
         if snps < snp_thresholds[5] then ceil( (memory_values[4] + ((snps - snp_thresholds[4] ) / (snp_thresholds[5] - snp_thresholds[4])) * (memory_values[5] - memory_values[4])) ) else
         floor(memory_values[6])
     Float min_cs_corr
+    Boolean wald_se = false
 
     command <<<
         #!/usr/bin/env bash
@@ -221,7 +222,8 @@ task susie {
             --write-alpha \
             --write-single-effect \
             --write-lbf-variable \
-            --min-cs-corr ${min_cs_corr}
+            --min-cs-corr ${min_cs_corr} \
+            ${true="--wald-se" false="" wald_se}
 
     >>>
 

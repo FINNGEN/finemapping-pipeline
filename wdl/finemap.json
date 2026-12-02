@@ -58,6 +58,7 @@
     "finemap.ldstore_finemap.ldstore.mem_coefficients": [15.0,0.006],
     "finemap.ldstore_finemap.n_causal_snps": 10,
     "finemap.ldstore_finemap.susie.min_cs_corr": 0,
+    "finemap.ldstore_finemap.susie.wald_se": false,
     "finemap.ldstore_finemap.susie.docker": "eu.gcr.io/finngen-refinery-dev/susie:0.12.46",
     "finemap.ldstore_finemap.combine.cpu": 1,
     "finemap.ldstore_finemap.combine.mem": 7,
