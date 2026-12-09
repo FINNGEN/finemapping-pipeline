@@ -204,6 +204,7 @@ task susie {
         floor(memory_values[6])
     Float min_cs_corr
     Boolean wald_se = false
+    Boolean residual_variance_fallback = false
 
     command <<<
         #!/usr/bin/env bash
@@ -223,7 +224,8 @@ task susie {
             --write-single-effect \
             --write-lbf-variable \
             --min-cs-corr ${min_cs_corr} \
-            ${true="--wald-se" false="" wald_se}
+            ${true="--wald-se" false="" wald_se} \
+            ${true="--residual-variance-fallback" false="" residual_variance_fallback}
 
     >>>
 

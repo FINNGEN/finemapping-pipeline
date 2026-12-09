@@ -99,7 +99,7 @@ summarize.susie.cs <- function(object, orig_vars, R, ..., low_purity_threshold =
   return(list(vars = variables, cs = na.omit(cs)))
 }
 
-susie_ss_wrapper <- function(df, R, n, L, var_y = 1.0, prior_weights = NULL, min_abs_corr = 0.0, low_purity_threshold = 0.5, wald_se = FALSE) {
+susie_ss_wrapper <- function(df, R, n, L, var_y = 1.0, prior_weights = NULL, min_abs_corr = 0.0, low_purity_threshold = 0.5, wald_se = FALSE, residual_variance_fallback = FALSE) {
   beta <- df$beta
   se <- df$se
   if (wald_se) {
@@ -109,20 +109,36 @@ susie_ss_wrapper <- function(df, R, n, L, var_y = 1.0, prior_weights = NULL, min
     z <- beta / se
     se <- se * sqrt(pmax(1 - z^2 / n, 1e-6))
   }
-  fitted_bhat <- susie_rss(
-    bhat = beta,
-    shat = se,
-    R = R,
-    n = n,
-    var_y = var_y,
-    L = L,
-    prior_weights = prior_weights,
-    scaled_prior_variance = 0.1,
-    estimate_residual_variance = TRUE,
-    estimate_prior_variance = TRUE,
-    standardize = TRUE,
-    check_input = FALSE,
-    min_abs_corr = min_abs_corr
+  fit <- function(estimate_residual_variance) {
+    susie_rss(
+      bhat = beta,
+      shat = se,
+      R = R,
+      n = n,
+      var_y = var_y,
+      L = L,
+      prior_weights = prior_weights,
+      scaled_prior_variance = 0.1,
+      estimate_residual_variance = estimate_residual_variance,
+      estimate_prior_variance = TRUE,
+      standardize = TRUE,
+      check_input = FALSE,
+      min_abs_corr = min_abs_corr
+    )
+  }
+  fitted_bhat <- tryCatch(
+    fit(estimate_residual_variance = TRUE),
+    error = function(e) {
+      if (!residual_variance_fallback ||
+          !grepl("Estimating residual variance failed", conditionMessage(e), fixed = TRUE)) {
+        stop(e)
+      }
+      warning("Residual variance fallback: ", conditionMessage(e),
+              " Refitting with estimate_residual_variance = FALSE.", immediate. = TRUE)
+      fitted <- fit(estimate_residual_variance = FALSE)
+      fitted$residual_variance_fallback <- TRUE
+      fitted
+    }
   )
 
   cs_summary <- summarize.susie.cs(fitted_bhat, df, R, low_purity_threshold = low_purity_threshold)
@@ -211,7 +227,8 @@ main <- function(args) {
   res <- susie_ss_wrapper(
     df, R, n, L, var_y, prior_weights,
     min_abs_corr = args$min_cs_corr, low_purity_threshold = args$low_purity_threshold,
-    wald_se = args$wald_se
+    wald_se = args$wald_se,
+    residual_variance_fallback = args$residual_variance_fallback
   )
   susie_obj <- res$susie_obj
   variables <- cbind(df,
@@ -286,6 +303,9 @@ parser$add_argument("--dominant", action = "store_true")
 parser$add_argument("--triangular-ld-matrix", action = "store_true", help = "Use triangular LD matrix")
 parser$add_argument("--wald-se", action = "store_true",
                     help = "Convert score-type SEs (e.g. regenie) to Wald SEs: se * sqrt(1 - z^2/n)")
+parser$add_argument("--residual-variance-fallback", action = "store_true",
+                    help = paste("If susieR stops because the estimated residual variance is negative,",
+                                 "refit with the residual variance fixed instead of failing."))
 
 args <- parser$parse_args()
 
