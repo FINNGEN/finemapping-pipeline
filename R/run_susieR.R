@@ -203,7 +203,7 @@ main <- function(args) {
   } else {
     warning("No LD file is provided.")
     require(Matrix)
-    R <- Matirx::.sparseDiagonal(nrow(df))
+    R <- Matrix::.sparseDiagonal(nrow(df))
   }
 
   if (args$compute_yty) {
